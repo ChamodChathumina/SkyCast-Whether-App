@@ -37,7 +37,39 @@
             </button>
         </div>
     </nav>
-
+    <main class="weather-dashboard">
+        <div class="main-content">
+            <div class="weather-top">
+                <section class="glass-card current-weather">
+                    <p class="section-label">Current Weather</p>
+                    <h2 id="cityName">Colombo, Sri Lanka</h2>
+                    <p id="currentDate">Saturday, December 5</p>
+                    <div class="temperature-display">
+                        <i class="bi bi-cloud-sun-fill weather-icon"></i>
+                        <h1 id="temperature">29°C</h1>
+                    </div>
+                    <h4 id="weatherCondition">Partly Cloudy</h4>
+                    <p>Feels like <span id="feelsLike">32°C</span></p>
+                </section>
+                <section class="glass-card forecast-card">
+                    <h5>Weather Forecast</h5>
+                    <div id="forecastContainer">
+                        <p>Forecast data coming soon...</p>
+                    </div>
+                </section>
+            </div>
+            <section class="weather-overview">
+                <h4>Today's Overview</h4>
+                <div class="overview-grid" id="overviewContainer">
+                </div>
+            </section>
+        </div>
+        <aside class="other-cities">
+            <h4>Other Cities</h4>
+            <div id="citiesContainer">
+            </div>
+        </aside>
+    </main>
 </body>
 
 </html>
