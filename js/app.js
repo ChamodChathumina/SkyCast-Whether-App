@@ -19,10 +19,72 @@ const citiesData = [
 let hourlyData = [];
 let dailyData = [];
 let activeForecast = "hourly";
-const HISTORY_KEY = "skycastRecentSearches";
-const UNIT_KEY = "skycastTemperatureUnit";
 let temperatureUnit = "C";
 let currentWeatherData = null;
+let isLoading = false;
+let isLocating = false;
+const HISTORY_KEY = "skycastRecentSearches";
+const UNIT_KEY = "skycastTemperatureUnit";
+// Escape External Text
+function escapeHTML(value) {
+    const element = document.createElement("span");
+    element.textContent = String(value ?? "");
+    return element.innerHTML;
+}
+// Show Toast Notification
+function showNotification(message, type = "info") {
+    const container = document.getElementById("notificationContainer");
+    const icons = {
+        success: "bi-check-circle-fill",
+        error: "bi-exclamation-circle-fill",
+        info: "bi-info-circle-fill"
+    };
+    if (!Object.hasOwn(icons, type)) type = "info";
+    const notification = document.createElement("div");
+    notification.className = `weather-notification ${type}`;
+    notification.innerHTML = `
+        <i class="bi ${icons[type]} notification-icon"></i>
+        <span class="notification-message"></span>
+        <button class="notification-close" aria-label="Dismiss notification">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    `;
+    notification.querySelector(".notification-message").textContent = message;
+    const timer = setTimeout(() => {
+        notification.remove();
+    }, 5000);
+    notification.querySelector(".notification-close").addEventListener("click", () => {
+        clearTimeout(timer);
+        notification.remove();
+    });
+    container.appendChild(notification);
+    while (container.children.length > 3) {
+        container.firstElementChild.remove();
+    }
+}
+// Update Action Buttons
+function updateActionButtons() {
+    const searchBtn = document.getElementById("searchBtn");
+    const locationBtn = document.getElementById("locationBtn");
+    searchBtn.disabled = isLoading || isLocating;
+    locationBtn.disabled = isLoading || isLocating;
+    searchBtn.innerHTML = isLoading
+        ? `<span class="loading-spinner"></span>`
+        : `<i class="bi bi-arrow-right"></i>`;
+    locationBtn.innerHTML = isLocating
+        ? `<span class="loading-spinner"></span>`
+        : `<i class="bi bi-geo-alt"></i>`;
+}
+// Loading State
+function setLoading(loading) {
+    isLoading = loading;
+    const dashboard = document.getElementById("weatherDashboard");
+    const indicator = document.getElementById("loadingIndicator");
+    indicator.hidden = !loading;
+    dashboard.classList.toggle("is-loading", loading);
+    dashboard.setAttribute("aria-busy", String(loading));
+    updateActionButtons();
+}
 // Read Saved Temperature Preference
 function getSavedUnit() {
     try {
@@ -33,7 +95,9 @@ function getSavedUnit() {
 }
 // Format Temperature
 function formatTemperature(celsius) {
-    if (!Number.isFinite(celsius)) return `--°${temperatureUnit}`;
+    if (!Number.isFinite(celsius)) {
+        return `--°${temperatureUnit}`;
+    }
     const value = temperatureUnit === "F"
         ? celsius * 9 / 5 + 32
         : celsius;
@@ -73,7 +137,9 @@ function initializeSettings() {
     document.querySelectorAll('input[name="temperatureUnit"]').forEach(input => {
         input.checked = input.value === temperatureUnit;
         input.addEventListener("change", () => {
-            setTemperatureUnit(input.value);
+            if (input.checked) {
+                setTemperatureUnit(input.value);
+            }
         });
     });
     settingsBtn.addEventListener("click", () => {
@@ -133,11 +199,11 @@ function renderOverview() {
     container.innerHTML = overviewData.map(item => `
         <div class="glass-card overview-card">
             <div class="overview-header">
-                <span>${item.title}</span>
+                <span>${escapeHTML(item.title)}</span>
                 <i class="bi ${item.icon}"></i>
             </div>
-            <h2>${item.value}</h2>
-            <p>${item.description}</p>
+            <h2>${escapeHTML(item.value)}</h2>
+            <p>${escapeHTML(item.description)}</p>
         </div>
     `).join("");
 }
@@ -147,9 +213,9 @@ function renderCities() {
     container.innerHTML = citiesData.map((item, index) => `
         <div class="glass-card city-card" data-index="${index}" role="button" tabindex="0">
             <div class="city-info">
-                <small>${item.country}</small>
-                <h5>${item.city}</h5>
-                <p>${item.condition || "Loading..."}</p>
+                <small>${escapeHTML(item.country)}</small>
+                <h5>${escapeHTML(item.city)}</h5>
+                <p>${escapeHTML(item.condition || "Loading...")}</p>
             </div>
             <i class="bi ${item.icon || "bi-cloud"}"></i>
             <h3>${formatTemperature(item.tempC)}</h3>
@@ -157,7 +223,9 @@ function renderCities() {
     `).join("");
     container.querySelectorAll(".city-card").forEach(card => {
         function selectCity() {
+            if (isLoading || isLocating) return;
             const item = citiesData[Number(card.dataset.index)];
+            closeRecentSearches();
             loadWeather(`${item.city}, ${item.country}`, true);
         }
         card.addEventListener("click", selectCity);
@@ -173,16 +241,18 @@ function renderCities() {
 function renderForecast(data) {
     const container = document.getElementById("forecastContainer");
     if (data.length === 0) {
-        container.textContent = "Forecast data unavailable.";
+        container.textContent = isLoading && !currentWeatherData
+            ? "Loading forecast..."
+            : "Forecast data unavailable.";
         return;
     }
     container.innerHTML = data.map(item => `
         <div class="forecast-row">
-            <span class="forecast-time">${item.time}</span>
+            <span class="forecast-time">${escapeHTML(item.time)}</span>
             <i class="bi ${item.icon} forecast-icon"></i>
             <span class="rain-chance">
                 <i class="bi bi-droplet"></i>
-                ${item.rain}
+                ${escapeHTML(item.rain)}
             </span>
             <span class="forecast-temp">${formatTemperature(item.tempC)}</span>
         </div>
@@ -326,7 +396,7 @@ function renderRecentSearches() {
         `;
         item.querySelector("span").textContent = city;
         item.addEventListener("click", () => {
-            if (document.getElementById("searchBtn").disabled) return;
+            if (isLoading || isLocating) return;
             document.getElementById("cityInput").value = city;
             closeRecentSearches();
             loadWeather(city, true);
@@ -339,8 +409,9 @@ function clearRecentSearches() {
     try {
         localStorage.removeItem(HISTORY_KEY);
         renderRecentSearches();
+        showNotification("Search history cleared.", "success");
     } catch (error) {
-        console.warn("Unable to clear search history.", error);
+        showNotification("Unable to clear search history.", "error");
     }
 }
 // Close Recent Searches
@@ -349,43 +420,42 @@ function closeRecentSearches() {
 }
 // Detect Current Location
 function getCurrentLocation() {
-    const locationBtn = document.getElementById("locationBtn");
-    const searchBtn = document.getElementById("searchBtn");
-    if (searchBtn.disabled || locationBtn.disabled) return;
+    if (isLoading || isLocating) return;
     if (!window.isSecureContext) {
-        alert("Location detection requires HTTPS or localhost.");
+        showNotification("Location detection requires HTTPS or localhost.", "error");
         return;
     }
     if (!navigator.geolocation) {
-        alert("Geolocation is not supported by your browser.");
+        showNotification("Geolocation is not supported by your browser.", "error");
         return;
     }
-    locationBtn.disabled = true;
-    locationBtn.innerHTML = `<i class="bi bi-hourglass-split"></i>`;
+    isLocating = true;
+    updateActionButtons();
     closeRecentSearches();
+    showNotification("Detecting your current location...", "info");
     navigator.geolocation.getCurrentPosition(
         async position => {
             const latitude = position.coords.latitude;
             const longitude = position.coords.longitude;
-            try {
-                await loadWeather(`${latitude},${longitude}`);
-            } finally {
-                locationBtn.disabled = false;
-                locationBtn.innerHTML = `<i class="bi bi-geo-alt"></i>`;
+            isLocating = false;
+            updateActionButtons();
+            const loaded = await loadWeather(`${latitude},${longitude}`);
+            if (loaded) {
+                showNotification("Location weather updated successfully.", "success");
             }
         },
         error => {
             if (error.code === 1) {
-                alert("Location permission denied. Please allow location access in your browser.");
+                showNotification("Location permission denied. Please allow location access.", "error");
             } else if (error.code === 2) {
-                alert("Your current location is unavailable.");
+                showNotification("Your current location is unavailable.", "error");
             } else if (error.code === 3) {
-                alert("Location request timed out. Please try again.");
+                showNotification("Location request timed out. Please try again.", "error");
             } else {
-                alert("Unable to access your location.");
+                showNotification("Unable to access your location.", "error");
             }
-            locationBtn.disabled = false;
-            locationBtn.innerHTML = `<i class="bi bi-geo-alt"></i>`;
+            isLocating = false;
+            updateActionButtons();
         },
         {
             enableHighAccuracy: false,
@@ -396,10 +466,9 @@ function getCurrentLocation() {
 }
 // Load Weather From API
 async function loadWeather(city, saveHistory = false) {
-    const searchBtn = document.getElementById("searchBtn");
-    if (searchBtn.disabled) return;
+    if (isLoading || isLocating) return false;
+    setLoading(true);
     try {
-        searchBtn.disabled = true;
         const data = await getWeatherForecast(city);
         currentWeatherData = data;
         updateCurrentWeather(data);
@@ -409,19 +478,35 @@ async function loadWeather(city, saveHistory = false) {
         renderForecast(activeForecast === "hourly" ? hourlyData : dailyData);
         if (saveHistory) {
             saveRecentSearch(`${data.location.name}, ${data.location.country}`);
+            showNotification(`Weather updated for ${data.location.name}.`, "success");
         }
-        console.log("Weather Data:", data);
+        return true;
     } catch (error) {
-        alert(error.message);
+        showNotification(
+            error.message || "Unable to retrieve weather data.",
+            "error"
+        );
         console.error("Weather Error:", error.message);
-        if (hourlyData.length === 0 && dailyData.length === 0) {
+        if (!currentWeatherData) {
             document.getElementById("cityName").textContent = "Weather unavailable";
             document.getElementById("weatherCondition").textContent = "Please try again";
-            renderForecast([]);
+            document.getElementById("forecastContainer").textContent = "Forecast data unavailable.";
         }
+        return false;
     } finally {
-        searchBtn.disabled = false;
+        setLoading(false);
     }
+}
+// Change Forecast Tab
+function changeForecast(type) {
+    activeForecast = type;
+    const hourlyBtn = document.getElementById("hourlyBtn");
+    const dailyBtn = document.getElementById("dailyBtn");
+    hourlyBtn.classList.toggle("active", type === "hourly");
+    dailyBtn.classList.toggle("active", type === "daily");
+    hourlyBtn.setAttribute("aria-pressed", String(type === "hourly"));
+    dailyBtn.setAttribute("aria-pressed", String(type === "daily"));
+    renderForecast(type === "hourly" ? hourlyData : dailyData);
 }
 // Initialize Dashboard
 document.addEventListener("DOMContentLoaded", () => {
@@ -436,26 +521,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const locationBtn = document.getElementById("locationBtn");
     const recentSearches = document.getElementById("recentSearches");
     const clearHistoryBtn = document.getElementById("clearHistoryBtn");
-    // Hourly Forecast Button
     hourlyBtn.addEventListener("click", () => {
-        activeForecast = "hourly";
-        renderForecast(hourlyData);
-        hourlyBtn.classList.add("active");
-        dailyBtn.classList.remove("active");
+        changeForecast("hourly");
     });
-    // Daily Forecast Button
     dailyBtn.addEventListener("click", () => {
-        activeForecast = "daily";
-        renderForecast(dailyData);
-        dailyBtn.classList.add("active");
-        hourlyBtn.classList.remove("active");
+        changeForecast("daily");
     });
     // Search City
     function searchCity() {
-        if (searchBtn.disabled) return;
+        if (isLoading || isLocating) return;
         const city = cityInput.value.trim();
         if (city === "") {
-            alert("Please enter a city name.");
+            showNotification("Please enter a city name.", "error");
+            cityInput.focus();
             return;
         }
         closeRecentSearches();
@@ -475,12 +553,12 @@ document.addEventListener("DOMContentLoaded", () => {
     locationBtn.addEventListener("click", getCurrentLocation);
     // Open Recent Searches
     function openRecentSearches() {
+        if (isLoading || isLocating) return;
         renderRecentSearches();
         recentSearches.classList.add("show");
     }
     cityInput.addEventListener("focus", openRecentSearches);
     cityInput.addEventListener("click", openRecentSearches);
-    // Clear Search History
     clearHistoryBtn.addEventListener("click", clearRecentSearches);
     // Close Dropdown When Clicking Outside
     document.addEventListener("click", event => {
@@ -488,7 +566,6 @@ document.addEventListener("DOMContentLoaded", () => {
             closeRecentSearches();
         }
     });
-    // Close Dropdown Using Escape
     document.addEventListener("keydown", event => {
         if (event.key === "Escape") {
             closeRecentSearches();
