@@ -1,11 +1,11 @@
 // Weather Overview Data
 const overviewData = [
-    { title: "Humidity", icon: "bi-droplet-half", value: "78%", description: "High humidity" },
-    { title: "Wind Speed", icon: "bi-wind", value: "12 km/h", description: "North East" },
-    { title: "UV Index", icon: "bi-sun", value: "4", description: "Moderate" },
-    { title: "Visibility", icon: "bi-eye", value: "10 km", description: "Clear visibility" },
-    { title: "Air Pressure", icon: "bi-speedometer2", value: "1012 hPa", description: "Normal" },
-    { title: "Sunrise", icon: "bi-sunrise", value: "6:05 AM", description: "Sunset 6:12 PM" }
+    { title: "Humidity", icon: "bi-droplet-half", value: "--", description: "Relative humidity" },
+    { title: "Wind Speed", icon: "bi-wind", value: "--", description: "Wind direction" },
+    { title: "UV Index", icon: "bi-sun", value: "--", description: "UV level" },
+    { title: "Visibility", icon: "bi-eye", value: "--", description: "Current visibility" },
+    { title: "Air Pressure", icon: "bi-speedometer2", value: "--", description: "Atmospheric pressure" },
+    { title: "Sunrise", icon: "bi-sunrise", value: "--", description: "Forecast data pending" }
 ];
 // Other Cities Data
 const citiesData = [
@@ -92,14 +92,45 @@ function updateCurrentWeather(data) {
             day: "numeric"
         });
 }
+// Calculate UV Index Level
+function getUVLevel(uv) {
+    if (uv < 3) return "Low";
+    if (uv < 6) return "Moderate";
+    if (uv < 8) return "High";
+    if (uv < 11) return "Very High";
+    return "Extreme";
+}
+// Update Weather Overview
+function updateOverview(data) {
+    const current = data.current;
+    overviewData[0].value = `${current.humidity}%`;
+    overviewData[0].description = "Relative humidity";
+    overviewData[1].value = `${current.wind_kph} km/h`;
+    overviewData[1].description = `Direction: ${current.wind_dir}`;
+    overviewData[2].value = current.uv;
+    overviewData[2].description = getUVLevel(current.uv);
+    overviewData[3].value = `${current.vis_km} km`;
+    overviewData[3].description = "Current visibility";
+    overviewData[4].value = `${current.pressure_mb} hPa`;
+    overviewData[4].description = "Atmospheric pressure";
+    overviewData[5].value = "--";
+    overviewData[5].description = "Forecast data pending";
+    renderOverview();
+}
 // Load Weather From API
 async function loadWeather(city) {
+    const searchBtn = document.getElementById("searchBtn");
     try {
+        searchBtn.disabled = true;
         const data = await getCurrentWeather(city);
         updateCurrentWeather(data);
+        updateOverview(data);
         console.log("Weather Data:", data);
     } catch (error) {
+        alert(error.message);
         console.error("Weather Error:", error.message);
+    } finally {
+        searchBtn.disabled = false;
     }
 }
 // Initialize Dashboard
@@ -109,6 +140,8 @@ document.addEventListener("DOMContentLoaded", () => {
     renderForecast(hourlyData);
     const hourlyBtn = document.getElementById("hourlyBtn");
     const dailyBtn = document.getElementById("dailyBtn");
+    const cityInput = document.getElementById("cityInput");
+    const searchBtn = document.getElementById("searchBtn");
     // Hourly Forecast Button
     hourlyBtn.addEventListener("click", () => {
         renderForecast(hourlyData);
@@ -120,6 +153,25 @@ document.addEventListener("DOMContentLoaded", () => {
         renderForecast(dailyData);
         dailyBtn.classList.add("active");
         hourlyBtn.classList.remove("active");
+    });
+    // Search City Function
+    function searchCity() {
+        if (searchBtn.disabled) return;
+        const city = cityInput.value.trim();
+        if (city === "") {
+            alert("Please enter a city name.");
+            return;
+        }
+        loadWeather(city);
+    }
+    // Search Button Event
+    searchBtn.addEventListener("click", searchCity);
+    // Enter Key Search
+    cityInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            searchCity();
+        }
     });
     // Load Default City Weather
     loadWeather("Galle");
