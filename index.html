@@ -52,10 +52,14 @@
                     <p>Feels like <span id="feelsLike">32°C</span></p>
                 </section>
                 <section class="glass-card forecast-card">
-                    <h5>Weather Forecast</h5>
-                    <div id="forecastContainer">
-                        <p>Forecast data coming soon...</p>
+                    <div class="forecast-header">
+                        <h5>Weather Forecast</h5>
+                        <div class="forecast-tabs">
+                            <button id="hourlyBtn" class="forecast-tab active">Hourly</button>
+                            <button id="dailyBtn" class="forecast-tab">Daily</button>
+                        </div>
                     </div>
+                    <div id="forecastContainer"></div>
                 </section>
             </div>
             <section class="weather-overview">

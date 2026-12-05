@@ -44,3 +44,18 @@ document.addEventListener("DOMContentLoaded", () => {
     renderOverview();
     renderCities();
 });
+
+const hourlyData = [
+    { time: "Now", icon: "bi-cloud-sun-fill", temp: "29°C", rain: "10%" },
+    { time: "10 AM", icon: "bi-sun-fill", temp: "30°C", rain: "5%" },
+    { time: "11 AM", icon: "bi-sun-fill", temp: "31°C", rain: "5%" },
+    { time: "12 PM", icon: "bi-cloud-sun-fill", temp: "32°C", rain: "15%" },
+    { time: "1 PM", icon: "bi-cloud-rain-fill", temp: "28°C", rain: "65%" }
+];
+const dailyData = [
+    { time: "Today", icon: "bi-cloud-sun-fill", temp: "29°C", rain: "10%" },
+    { time: "Tomorrow", icon: "bi-cloud-rain-fill", temp: "28°C", rain: "80%" },
+    { time: "Monday", icon: "bi-sun-fill", temp: "31°C", rain: "5%" },
+    { time: "Tuesday", icon: "bi-cloud-fill", temp: "28°C", rain: "20%" },
+    { time: "Wednesday", icon: "bi-cloud-rain-fill", temp: "27°C", rain: "70%" }
+];
