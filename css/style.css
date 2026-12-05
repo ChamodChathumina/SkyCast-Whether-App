@@ -83,3 +83,107 @@ body {
     color: #ffdb80;
     transform: scale(1.1);
 }
+
+.weather-dashboard {
+    display: grid;
+    grid-template-columns: 3fr 1fr;
+    gap: 25px;
+    width: 94%;
+    margin: 30px auto;
+}
+
+.main-content {
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+    min-width: 0;
+}
+
+.weather-top {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.glass-card {
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 24px;
+    padding: 25px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    transition: transform 0.3s ease;
+}
+
+.glass-card:hover {
+    transform: translateY(-4px);
+}
+
+.current-weather {
+    min-height: 320px;
+}
+
+.section-label {
+    font-size: 13px;
+    opacity: 0.7;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+}
+
+.current-weather h2 {
+    font-size: 24px;
+    font-weight: 600;
+}
+
+#currentDate {
+    font-size: 14px;
+    opacity: 0.7;
+}
+
+.temperature-display {
+    display: flex;
+    align-items: center;
+    gap: 25px;
+    margin: 25px 0;
+}
+
+.weather-icon {
+    font-size: 75px;
+    color: #ffdb80;
+}
+
+#temperature {
+    font-size: 80px;
+    font-weight: 300;
+    margin: 0;
+}
+
+#weatherCondition {
+    font-size: 20px;
+    font-weight: 500;
+}
+
+.overview-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.other-cities {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+@media (max-width: 768px) {
+
+    .weather-dashboard,
+    .weather-top {
+        grid-template-columns: 1fr;
+    }
+
+    .overview-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
