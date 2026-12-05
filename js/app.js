@@ -5,32 +5,41 @@ const overviewData = [
     { title: "UV Index", icon: "bi-sun", value: "--", description: "UV level" },
     { title: "Visibility", icon: "bi-eye", value: "--", description: "Current visibility" },
     { title: "Air Pressure", icon: "bi-speedometer2", value: "--", description: "Atmospheric pressure" },
-    { title: "Sunrise", icon: "bi-sunrise", value: "--", description: "Forecast data pending" }
+    { title: "Sunrise", icon: "bi-sunrise", value: "--", description: "Sunset --" }
 ];
-// Other Cities Data
+// Other Cities
 const citiesData = [
-    { country: "United Kingdom", city: "London", temp: "8°C", condition: "Rainy", icon: "bi-cloud-rain-fill" },
-    { country: "Japan", city: "Tokyo", temp: "12°C", condition: "Cloudy", icon: "bi-cloud-fill" },
-    { country: "United Arab Emirates", city: "Dubai", temp: "30°C", condition: "Sunny", icon: "bi-sun-fill" },
-    { country: "France", city: "Paris", temp: "9°C", condition: "Rainy", icon: "bi-cloud-rain-fill" },
-    { country: "Sri Lanka", city: "Kandy", temp: "24°C", condition: "Partly Cloudy", icon: "bi-cloud-sun-fill" }
+    { city: "London", country: "United Kingdom" },
+    { city: "Tokyo", country: "Japan" },
+    { city: "Dubai", country: "United Arab Emirates" },
+    { city: "Paris", country: "France" },
+    { city: "Kandy", country: "Sri Lanka" }
 ];
-// Hourly Forecast Data
-const hourlyData = [
-    { time: "Now", icon: "bi-cloud-sun-fill", temp: "29°C", rain: "10%" },
-    { time: "10 AM", icon: "bi-sun-fill", temp: "30°C", rain: "5%" },
-    { time: "11 AM", icon: "bi-sun-fill", temp: "31°C", rain: "5%" },
-    { time: "12 PM", icon: "bi-cloud-sun-fill", temp: "32°C", rain: "15%" },
-    { time: "1 PM", icon: "bi-cloud-rain-fill", temp: "28°C", rain: "65%" }
-];
-// Daily Forecast Data
-const dailyData = [
-    { time: "Today", icon: "bi-cloud-sun-fill", temp: "29°C", rain: "10%" },
-    { time: "Tomorrow", icon: "bi-cloud-rain-fill", temp: "28°C", rain: "80%" },
-    { time: "Monday", icon: "bi-sun-fill", temp: "31°C", rain: "5%" },
-    { time: "Tuesday", icon: "bi-cloud-fill", temp: "28°C", rain: "20%" },
-    { time: "Wednesday", icon: "bi-cloud-rain-fill", temp: "27°C", rain: "70%" }
-];
+let hourlyData = [];
+let dailyData = [];
+let activeForecast = "hourly";
+// Dynamic Weather Icons
+function getWeatherIcon(code, isDay = 1) {
+    if (code === 1000) {
+        return isDay ? "bi-sun-fill" : "bi-moon-stars-fill";
+    }
+    if (code === 1003) {
+        return isDay ? "bi-cloud-sun-fill" : "bi-cloud-moon-fill";
+    }
+    if ([1006, 1009].includes(code)) {
+        return "bi-cloud-fill";
+    }
+    if ([1030, 1135, 1147].includes(code)) {
+        return "bi-cloud-fog-fill";
+    }
+    if ([1087, 1273, 1276, 1279, 1282].includes(code)) {
+        return "bi-cloud-lightning-rain-fill";
+    }
+    if ([1066, 1114, 1117, 1210, 1213, 1216, 1219, 1222, 1225, 1255, 1258].includes(code)) {
+        return "bi-cloud-snow-fill";
+    }
+    return "bi-cloud-rain-fill";
+}
 // Render Weather Overview
 function renderOverview() {
     const container = document.getElementById("overviewContainer");
@@ -48,17 +57,24 @@ function renderOverview() {
 // Render Other Cities
 function renderCities() {
     const container = document.getElementById("citiesContainer");
-    container.innerHTML = citiesData.map(item => `
-        <div class="glass-card city-card">
+    container.innerHTML = citiesData.map((item, index) => `
+        <div class="glass-card city-card" data-index="${index}">
             <div class="city-info">
                 <small>${item.country}</small>
                 <h5>${item.city}</h5>
-                <p>${item.condition}</p>
+                <p>${item.condition || "Loading..."}</p>
             </div>
-            <i class="bi ${item.icon}"></i>
-            <h3>${item.temp}</h3>
+            <i class="bi ${item.icon || "bi-cloud"}"></i>
+            <h3>${item.temp || "--"}</h3>
         </div>
     `).join("");
+    container.querySelectorAll(".city-card").forEach(card => {
+        card.addEventListener("click", () => {
+            if (document.getElementById("searchBtn").disabled) return;
+            const city = citiesData[Number(card.dataset.index)].city;
+            loadWeather(city);
+        });
+    });
 }
 // Render Weather Forecast
 function renderForecast(data) {
@@ -77,20 +93,23 @@ function renderForecast(data) {
 }
 // Update Current Weather
 function updateCurrentWeather(data) {
+    const current = data.current;
     document.getElementById("cityName").textContent =
         `${data.location.name}, ${data.location.country}`;
     document.getElementById("temperature").textContent =
-        `${Math.round(data.current.temp_c)}°C`;
+        `${Math.round(current.temp_c)}°C`;
     document.getElementById("weatherCondition").textContent =
-        data.current.condition.text;
+        current.condition.text;
     document.getElementById("feelsLike").textContent =
-        `${Math.round(data.current.feelslike_c)}°C`;
+        `${Math.round(current.feelslike_c)}°C`;
     document.getElementById("currentDate").textContent =
-        new Date(data.location.localtime.replace(" ", "T")).toLocaleDateString("en-US", {
+        new Date(data.location.localtime.split(" ")[0] + "T12:00:00").toLocaleDateString("en-US", {
             weekday: "long",
             month: "long",
             day: "numeric"
         });
+    const weatherIcon = document.querySelector(".weather-icon");
+    weatherIcon.className = `bi ${getWeatherIcon(current.condition.code, current.is_day)} weather-icon`;
 }
 // Calculate UV Index Level
 function getUVLevel(uv) {
@@ -103,28 +122,73 @@ function getUVLevel(uv) {
 // Update Weather Overview
 function updateOverview(data) {
     const current = data.current;
+    const astro = data.forecast.forecastday[0].astro;
     overviewData[0].value = `${current.humidity}%`;
-    overviewData[0].description = "Relative humidity";
     overviewData[1].value = `${current.wind_kph} km/h`;
     overviewData[1].description = `Direction: ${current.wind_dir}`;
     overviewData[2].value = current.uv;
     overviewData[2].description = getUVLevel(current.uv);
     overviewData[3].value = `${current.vis_km} km`;
-    overviewData[3].description = "Current visibility";
     overviewData[4].value = `${current.pressure_mb} hPa`;
-    overviewData[4].description = "Atmospheric pressure";
-    overviewData[5].value = "--";
-    overviewData[5].description = "Forecast data pending";
+    overviewData[5].value = astro.sunrise;
+    overviewData[5].description = `Sunset ${astro.sunset}`;
     renderOverview();
+}
+// Update Hourly Forecast
+function updateHourlyForecast(data) {
+    const hours = data.forecast.forecastday.flatMap(day => day.hour);
+    const currentTime = data.location.localtime_epoch;
+    const upcomingHours = hours.filter(hour => hour.time_epoch > currentTime).slice(0, 5);
+    hourlyData = upcomingHours.map(hour => ({
+        time: new Date(hour.time_epoch * 1000).toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit",
+            timeZone: data.location.tz_id
+        }),
+        icon: getWeatherIcon(hour.condition.code, hour.is_day),
+        temp: `${Math.round(hour.temp_c)}°C`,
+        rain: `${hour.chance_of_rain}%`
+    }));
+}
+// Update Daily Forecast
+function updateDailyForecast(data) {
+    dailyData = data.forecast.forecastday.map((item, index) => ({
+        time: index === 0 ? "Today" : index === 1 ? "Tomorrow" :
+            new Date(item.date + "T12:00:00").toLocaleDateString("en-US", {
+                weekday: "long"
+            }),
+        icon: getWeatherIcon(item.day.condition.code),
+        temp: `${Math.round(item.day.avgtemp_c)}°C`,
+        rain: `${item.day.daily_chance_of_rain}%`
+    }));
+}
+// Load Other Cities Weather
+async function loadOtherCities() {
+    await Promise.all(citiesData.map(async item => {
+        try {
+            const data = await getCurrentWeather(item.city);
+            item.temp = `${Math.round(data.current.temp_c)}°C`;
+            item.condition = data.current.condition.text;
+            item.icon = getWeatherIcon(data.current.condition.code, data.current.is_day);
+        } catch (error) {
+            item.temp = "--";
+            item.condition = "Unavailable";
+            console.error(item.city, error.message);
+        }
+    }));
+    renderCities();
 }
 // Load Weather From API
 async function loadWeather(city) {
     const searchBtn = document.getElementById("searchBtn");
     try {
         searchBtn.disabled = true;
-        const data = await getCurrentWeather(city);
+        const data = await getWeatherForecast(city);
         updateCurrentWeather(data);
         updateOverview(data);
+        updateHourlyForecast(data);
+        updateDailyForecast(data);
+        renderForecast(activeForecast === "hourly" ? hourlyData : dailyData);
         console.log("Weather Data:", data);
     } catch (error) {
         alert(error.message);
@@ -137,24 +201,25 @@ async function loadWeather(city) {
 document.addEventListener("DOMContentLoaded", () => {
     renderOverview();
     renderCities();
-    renderForecast(hourlyData);
     const hourlyBtn = document.getElementById("hourlyBtn");
     const dailyBtn = document.getElementById("dailyBtn");
     const cityInput = document.getElementById("cityInput");
     const searchBtn = document.getElementById("searchBtn");
     // Hourly Forecast Button
     hourlyBtn.addEventListener("click", () => {
+        activeForecast = "hourly";
         renderForecast(hourlyData);
         hourlyBtn.classList.add("active");
         dailyBtn.classList.remove("active");
     });
     // Daily Forecast Button
     dailyBtn.addEventListener("click", () => {
+        activeForecast = "daily";
         renderForecast(dailyData);
         dailyBtn.classList.add("active");
         hourlyBtn.classList.remove("active");
     });
-    // Search City Function
+    // Search City
     function searchCity() {
         if (searchBtn.disabled) return;
         const city = cityInput.value.trim();
@@ -164,15 +229,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         loadWeather(city);
     }
-    // Search Button Event
     searchBtn.addEventListener("click", searchCity);
-    // Enter Key Search
     cityInput.addEventListener("keydown", event => {
         if (event.key === "Enter") {
             event.preventDefault();
             searchCity();
         }
     });
-    // Load Default City Weather
+    // Load Default Weather
     loadWeather("Galle");
+    loadOtherCities();
 });
