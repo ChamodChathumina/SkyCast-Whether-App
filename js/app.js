@@ -75,6 +75,33 @@ function renderForecast(data) {
         </div>
     `).join("");
 }
+// Update Current Weather
+function updateCurrentWeather(data) {
+    document.getElementById("cityName").textContent =
+        `${data.location.name}, ${data.location.country}`;
+    document.getElementById("temperature").textContent =
+        `${Math.round(data.current.temp_c)}°C`;
+    document.getElementById("weatherCondition").textContent =
+        data.current.condition.text;
+    document.getElementById("feelsLike").textContent =
+        `${Math.round(data.current.feelslike_c)}°C`;
+    document.getElementById("currentDate").textContent =
+        new Date(data.location.localtime.replace(" ", "T")).toLocaleDateString("en-US", {
+            weekday: "long",
+            month: "long",
+            day: "numeric"
+        });
+}
+// Load Weather From API
+async function loadWeather(city) {
+    try {
+        const data = await getCurrentWeather(city);
+        updateCurrentWeather(data);
+        console.log("Weather Data:", data);
+    } catch (error) {
+        console.error("Weather Error:", error.message);
+    }
+}
 // Initialize Dashboard
 document.addEventListener("DOMContentLoaded", () => {
     renderOverview();
@@ -94,5 +121,6 @@ document.addEventListener("DOMContentLoaded", () => {
         dailyBtn.classList.add("active");
         hourlyBtn.classList.remove("active");
     });
+    // Load Default City Weather
+    loadWeather("Galle");
 });
-
