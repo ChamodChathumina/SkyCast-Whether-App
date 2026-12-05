@@ -1,3 +1,4 @@
+
 // Weather Overview Data
 const overviewData = [
     { title: "Humidity", icon: "bi-droplet-half", value: "--", description: "Relative humidity" },
@@ -18,6 +19,92 @@ const citiesData = [
 let hourlyData = [];
 let dailyData = [];
 let activeForecast = "hourly";
+const HISTORY_KEY = "skycastRecentSearches";
+const UNIT_KEY = "skycastTemperatureUnit";
+let temperatureUnit = "C";
+let currentWeatherData = null;
+// Read Saved Temperature Preference
+function getSavedUnit() {
+    try {
+        return localStorage.getItem(UNIT_KEY) === "F" ? "F" : "C";
+    } catch (error) {
+        return "C";
+    }
+}
+// Format Temperature
+function formatTemperature(celsius) {
+    if (!Number.isFinite(celsius)) return `--°${temperatureUnit}`;
+    const value = temperatureUnit === "F"
+        ? celsius * 9 / 5 + 32
+        : celsius;
+    return `${Math.round(value)}°${temperatureUnit}`;
+}
+// Refresh All Temperatures
+function refreshTemperatures() {
+    if (currentWeatherData) {
+        updateCurrentWeather(currentWeatherData);
+    } else {
+        document.getElementById("temperature").textContent = formatTemperature(null);
+        document.getElementById("feelsLike").textContent = formatTemperature(null);
+    }
+    if (hourlyData.length || dailyData.length) {
+        renderForecast(activeForecast === "hourly" ? hourlyData : dailyData);
+    }
+    renderCities();
+}
+// Change Temperature Unit
+function setTemperatureUnit(unit) {
+    temperatureUnit = unit === "F" ? "F" : "C";
+    try {
+        localStorage.setItem(UNIT_KEY, temperatureUnit);
+    } catch (error) {
+        console.warn("Unable to save temperature preference.", error);
+    }
+    document.querySelectorAll('input[name="temperatureUnit"]').forEach(input => {
+        input.checked = input.value === temperatureUnit;
+    });
+    refreshTemperatures();
+}
+// Initialize Settings Panel
+function initializeSettings() {
+    const panel = document.getElementById("settingsPanel");
+    const settingsBtn = document.getElementById("settingsBtn");
+    temperatureUnit = getSavedUnit();
+    document.querySelectorAll('input[name="temperatureUnit"]').forEach(input => {
+        input.checked = input.value === temperatureUnit;
+        input.addEventListener("change", () => {
+            setTemperatureUnit(input.value);
+        });
+    });
+    settingsBtn.addEventListener("click", () => {
+        closeRecentSearches();
+        panel.showModal();
+    });
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => {
+        panel.close();
+    });
+    document.getElementById("doneSettingsBtn").addEventListener("click", () => {
+        panel.close();
+    });
+    document.getElementById("resetSettingsBtn").addEventListener("click", () => {
+        setTemperatureUnit("C");
+    });
+    panel.addEventListener("click", event => {
+        const rect = panel.getBoundingClientRect();
+        if (
+            event.target === panel &&
+            (
+                event.clientX < rect.left ||
+                event.clientX > rect.right ||
+                event.clientY < rect.top ||
+                event.clientY > rect.bottom
+            )
+        ) {
+            panel.close();
+        }
+    });
+    refreshTemperatures();
+}
 // Dynamic Weather Icons
 function getWeatherIcon(code, isDay = 1) {
     if (code === 1000) {
@@ -58,27 +145,37 @@ function renderOverview() {
 function renderCities() {
     const container = document.getElementById("citiesContainer");
     container.innerHTML = citiesData.map((item, index) => `
-        <div class="glass-card city-card" data-index="${index}">
+        <div class="glass-card city-card" data-index="${index}" role="button" tabindex="0">
             <div class="city-info">
                 <small>${item.country}</small>
                 <h5>${item.city}</h5>
                 <p>${item.condition || "Loading..."}</p>
             </div>
             <i class="bi ${item.icon || "bi-cloud"}"></i>
-            <h3>${item.temp || "--"}</h3>
+            <h3>${formatTemperature(item.tempC)}</h3>
         </div>
     `).join("");
     container.querySelectorAll(".city-card").forEach(card => {
-        card.addEventListener("click", () => {
-            if (document.getElementById("searchBtn").disabled) return;
-            const city = citiesData[Number(card.dataset.index)].city;
-            loadWeather(city);
+        function selectCity() {
+            const item = citiesData[Number(card.dataset.index)];
+            loadWeather(`${item.city}, ${item.country}`, true);
+        }
+        card.addEventListener("click", selectCity);
+        card.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                selectCity();
+            }
         });
     });
 }
 // Render Weather Forecast
 function renderForecast(data) {
     const container = document.getElementById("forecastContainer");
+    if (data.length === 0) {
+        container.textContent = "Forecast data unavailable.";
+        return;
+    }
     container.innerHTML = data.map(item => `
         <div class="forecast-row">
             <span class="forecast-time">${item.time}</span>
@@ -87,7 +184,7 @@ function renderForecast(data) {
                 <i class="bi bi-droplet"></i>
                 ${item.rain}
             </span>
-            <span class="forecast-temp">${item.temp}</span>
+            <span class="forecast-temp">${formatTemperature(item.tempC)}</span>
         </div>
     `).join("");
 }
@@ -97,11 +194,11 @@ function updateCurrentWeather(data) {
     document.getElementById("cityName").textContent =
         `${data.location.name}, ${data.location.country}`;
     document.getElementById("temperature").textContent =
-        `${Math.round(current.temp_c)}°C`;
+        formatTemperature(current.temp_c);
     document.getElementById("weatherCondition").textContent =
         current.condition.text;
     document.getElementById("feelsLike").textContent =
-        `${Math.round(current.feelslike_c)}°C`;
+        formatTemperature(current.feelslike_c);
     document.getElementById("currentDate").textContent =
         new Date(data.location.localtime.split(" ")[0] + "T12:00:00").toLocaleDateString("en-US", {
             weekday: "long",
@@ -109,7 +206,8 @@ function updateCurrentWeather(data) {
             day: "numeric"
         });
     const weatherIcon = document.querySelector(".weather-icon");
-    weatherIcon.className = `bi ${getWeatherIcon(current.condition.code, current.is_day)} weather-icon`;
+    weatherIcon.className =
+        `bi ${getWeatherIcon(current.condition.code, current.is_day)} weather-icon`;
 }
 // Calculate UV Index Level
 function getUVLevel(uv) {
@@ -122,7 +220,7 @@ function getUVLevel(uv) {
 // Update Weather Overview
 function updateOverview(data) {
     const current = data.current;
-    const astro = data.forecast.forecastday[0].astro;
+    const astro = data.forecast.forecastday[0]?.astro;
     overviewData[0].value = `${current.humidity}%`;
     overviewData[1].value = `${current.wind_kph} km/h`;
     overviewData[1].description = `Direction: ${current.wind_dir}`;
@@ -130,15 +228,17 @@ function updateOverview(data) {
     overviewData[2].description = getUVLevel(current.uv);
     overviewData[3].value = `${current.vis_km} km`;
     overviewData[4].value = `${current.pressure_mb} hPa`;
-    overviewData[5].value = astro.sunrise;
-    overviewData[5].description = `Sunset ${astro.sunset}`;
+    overviewData[5].value = astro?.sunrise || "--";
+    overviewData[5].description = `Sunset ${astro?.sunset || "--"}`;
     renderOverview();
 }
 // Update Hourly Forecast
 function updateHourlyForecast(data) {
     const hours = data.forecast.forecastday.flatMap(day => day.hour);
-    const currentTime = data.location.localtime_epoch;
-    const upcomingHours = hours.filter(hour => hour.time_epoch > currentTime).slice(0, 5);
+    const currentTime = Math.floor(Date.now() / 1000);
+    const upcomingHours = hours
+        .filter(hour => hour.time_epoch > currentTime)
+        .slice(0, 5);
     hourlyData = upcomingHours.map(hour => ({
         time: new Date(hour.time_epoch * 1000).toLocaleTimeString("en-US", {
             hour: "numeric",
@@ -146,7 +246,7 @@ function updateHourlyForecast(data) {
             timeZone: data.location.tz_id
         }),
         icon: getWeatherIcon(hour.condition.code, hour.is_day),
-        temp: `${Math.round(hour.temp_c)}°C`,
+        tempC: hour.temp_c,
         rain: `${hour.chance_of_rain}%`
     }));
 }
@@ -158,7 +258,7 @@ function updateDailyForecast(data) {
                 weekday: "long"
             }),
         icon: getWeatherIcon(item.day.condition.code),
-        temp: `${Math.round(item.day.avgtemp_c)}°C`,
+        tempC: item.day.avgtemp_c,
         rain: `${item.day.daily_chance_of_rain}%`
     }));
 }
@@ -166,45 +266,176 @@ function updateDailyForecast(data) {
 async function loadOtherCities() {
     await Promise.all(citiesData.map(async item => {
         try {
-            const data = await getCurrentWeather(item.city);
-            item.temp = `${Math.round(data.current.temp_c)}°C`;
+            const data = await getCurrentWeather(`${item.city}, ${item.country}`);
+            item.tempC = data.current.temp_c;
             item.condition = data.current.condition.text;
             item.icon = getWeatherIcon(data.current.condition.code, data.current.is_day);
         } catch (error) {
-            item.temp = "--";
+            item.tempC = null;
             item.condition = "Unavailable";
             console.error(item.city, error.message);
         }
     }));
     renderCities();
 }
-// Load Weather From API
-async function loadWeather(city) {
+// Retrieve Recent Searches
+function getRecentSearches() {
+    try {
+        const searches = JSON.parse(localStorage.getItem(HISTORY_KEY));
+        return Array.isArray(searches)
+            ? searches.filter(item => typeof item === "string").slice(0, 5)
+            : [];
+    } catch (error) {
+        return [];
+    }
+}
+// Save Recent Searches
+function saveRecentSearch(city) {
+    try {
+        let searches = getRecentSearches();
+        searches = searches.filter(item =>
+            item.toLowerCase() !== city.toLowerCase()
+        );
+        searches.unshift(city);
+        searches = searches.slice(0, 5);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(searches));
+        renderRecentSearches();
+    } catch (error) {
+        console.warn("Unable to save search history.", error);
+    }
+}
+// Render Recent Searches
+function renderRecentSearches() {
+    const container = document.getElementById("recentSearchList");
+    const searches = getRecentSearches();
+    container.replaceChildren();
+    if (searches.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty-history";
+        empty.textContent = "No recent searches";
+        container.appendChild(empty);
+        return;
+    }
+    searches.forEach(city => {
+        const item = document.createElement("button");
+        item.className = "recent-item";
+        item.innerHTML = `
+            <i class="bi bi-clock-history"></i>
+            <span></span>
+            <i class="bi bi-arrow-up-left"></i>
+        `;
+        item.querySelector("span").textContent = city;
+        item.addEventListener("click", () => {
+            if (document.getElementById("searchBtn").disabled) return;
+            document.getElementById("cityInput").value = city;
+            closeRecentSearches();
+            loadWeather(city, true);
+        });
+        container.appendChild(item);
+    });
+}
+// Clear Search History
+function clearRecentSearches() {
+    try {
+        localStorage.removeItem(HISTORY_KEY);
+        renderRecentSearches();
+    } catch (error) {
+        console.warn("Unable to clear search history.", error);
+    }
+}
+// Close Recent Searches
+function closeRecentSearches() {
+    document.getElementById("recentSearches").classList.remove("show");
+}
+// Detect Current Location
+function getCurrentLocation() {
+    const locationBtn = document.getElementById("locationBtn");
     const searchBtn = document.getElementById("searchBtn");
+    if (searchBtn.disabled || locationBtn.disabled) return;
+    if (!window.isSecureContext) {
+        alert("Location detection requires HTTPS or localhost.");
+        return;
+    }
+    if (!navigator.geolocation) {
+        alert("Geolocation is not supported by your browser.");
+        return;
+    }
+    locationBtn.disabled = true;
+    locationBtn.innerHTML = `<i class="bi bi-hourglass-split"></i>`;
+    closeRecentSearches();
+    navigator.geolocation.getCurrentPosition(
+        async position => {
+            const latitude = position.coords.latitude;
+            const longitude = position.coords.longitude;
+            try {
+                await loadWeather(`${latitude},${longitude}`);
+            } finally {
+                locationBtn.disabled = false;
+                locationBtn.innerHTML = `<i class="bi bi-geo-alt"></i>`;
+            }
+        },
+        error => {
+            if (error.code === 1) {
+                alert("Location permission denied. Please allow location access in your browser.");
+            } else if (error.code === 2) {
+                alert("Your current location is unavailable.");
+            } else if (error.code === 3) {
+                alert("Location request timed out. Please try again.");
+            } else {
+                alert("Unable to access your location.");
+            }
+            locationBtn.disabled = false;
+            locationBtn.innerHTML = `<i class="bi bi-geo-alt"></i>`;
+        },
+        {
+            enableHighAccuracy: false,
+            timeout: 10000,
+            maximumAge: 300000
+        }
+    );
+}
+// Load Weather From API
+async function loadWeather(city, saveHistory = false) {
+    const searchBtn = document.getElementById("searchBtn");
+    if (searchBtn.disabled) return;
     try {
         searchBtn.disabled = true;
         const data = await getWeatherForecast(city);
+        currentWeatherData = data;
         updateCurrentWeather(data);
         updateOverview(data);
         updateHourlyForecast(data);
         updateDailyForecast(data);
         renderForecast(activeForecast === "hourly" ? hourlyData : dailyData);
+        if (saveHistory) {
+            saveRecentSearch(`${data.location.name}, ${data.location.country}`);
+        }
         console.log("Weather Data:", data);
     } catch (error) {
         alert(error.message);
         console.error("Weather Error:", error.message);
+        if (hourlyData.length === 0 && dailyData.length === 0) {
+            document.getElementById("cityName").textContent = "Weather unavailable";
+            document.getElementById("weatherCondition").textContent = "Please try again";
+            renderForecast([]);
+        }
     } finally {
         searchBtn.disabled = false;
     }
 }
 // Initialize Dashboard
 document.addEventListener("DOMContentLoaded", () => {
+    initializeSettings();
     renderOverview();
-    renderCities();
+    renderRecentSearches();
+    document.getElementById("forecastContainer").textContent = "Loading forecast...";
     const hourlyBtn = document.getElementById("hourlyBtn");
     const dailyBtn = document.getElementById("dailyBtn");
     const cityInput = document.getElementById("cityInput");
     const searchBtn = document.getElementById("searchBtn");
+    const locationBtn = document.getElementById("locationBtn");
+    const recentSearches = document.getElementById("recentSearches");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
     // Hourly Forecast Button
     hourlyBtn.addEventListener("click", () => {
         activeForecast = "hourly";
@@ -227,13 +458,40 @@ document.addEventListener("DOMContentLoaded", () => {
             alert("Please enter a city name.");
             return;
         }
-        loadWeather(city);
+        closeRecentSearches();
+        loadWeather(city, true);
     }
     searchBtn.addEventListener("click", searchCity);
     cityInput.addEventListener("keydown", event => {
         if (event.key === "Enter") {
             event.preventDefault();
             searchCity();
+        }
+        if (event.key === "Escape") {
+            closeRecentSearches();
+        }
+    });
+    // Location Button
+    locationBtn.addEventListener("click", getCurrentLocation);
+    // Open Recent Searches
+    function openRecentSearches() {
+        renderRecentSearches();
+        recentSearches.classList.add("show");
+    }
+    cityInput.addEventListener("focus", openRecentSearches);
+    cityInput.addEventListener("click", openRecentSearches);
+    // Clear Search History
+    clearHistoryBtn.addEventListener("click", clearRecentSearches);
+    // Close Dropdown When Clicking Outside
+    document.addEventListener("click", event => {
+        if (!event.target.closest(".search-wrapper")) {
+            closeRecentSearches();
+        }
+    });
+    // Close Dropdown Using Escape
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            closeRecentSearches();
         }
     });
     // Load Default Weather
