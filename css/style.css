@@ -3,7 +3,7 @@ body {
     min-height: 100vh;
     font-family: 'Inter', sans-serif;
     color: white;
-    background-image: url('../assets/images/cloudy.png');
+    background-image: url('../assets/images/Cinematic Sunset Over Misty Mountains (1).png');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
@@ -283,4 +283,76 @@ body {
     .weather-dashboard {
         grid-template-columns: 1fr;
     }
+}
+
+/*Forecast Card Styles*/
+.forecast-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+.forecast-header h5 {
+    font-size: 17px;
+    margin: 0;
+}
+.forecast-tabs {
+    display: flex;
+    gap: 5px;
+    padding: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 25px;
+}
+.forecast-tab {
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.7);
+    padding: 7px 15px;
+    border-radius: 20px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: 0.3s ease;
+}
+.forecast-tab.active {
+    background: rgba(255, 255, 255, 0.25);
+    color: white;
+}
+#forecastContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.forecast-row {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr 1fr;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    transition: 0.3s ease;
+}
+.forecast-row:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+.forecast-time {
+    font-size: 13px;
+}
+.forecast-icon {
+    font-size: 24px;
+    color: #ffdb80;
+    text-align: center;
+}
+.rain-chance {
+    font-size: 12px;
+    color: #b9e2ff;
+    white-space: nowrap;
+}
+.forecast-temp {
+    font-size: 17px;
+    font-weight: 500;
+    text-align: right;
+    white-space: nowrap;
 }
